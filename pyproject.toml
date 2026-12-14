@@ -1,0 +1,4 @@
+[project]
+name = "kibas"
+version = "0.1.0"
+description = "Date offset checks for image metadata (python, single file, no dependencies)"
