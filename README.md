@@ -1,99 +1,101 @@
 # kibas
 
-kibas validates image metadata for date offset and reports problems in a stable, sortable format.
+kibas is a TypeScript utility that inspects measured quantities for temp offset issues and returns a precise exit code.
 
-Date offset checks for image metadata (python, single file, no dependencies)
+kibas - temp offset for measured quantities, in TypeScript
 
-## Documentation
+## More docs
 
 - [Usage](./USAGE.md)
 - [Design](./DESIGN.md)
 
-## Setup
+## Getting it
 
 ```sh
-pip install git+https://github.com/tahuq/kibas
+npm install github:tahuq/kibas
 ```
 
-Zero dependencies; requires Python 3.10 or newer.
+Single file, standard library only. Works on Node 20 or newer.
 
-## Quick start
+## Running it
 
 ```sh
-python -m kibas sample.exif
+npx kibas sample.units
 ```
 
 From code:
 
-```python
-from main import run
+```ts
+import { run } from "./index";
 
-code = run(["--stop", "sample.exif"])
-raise SystemExit(code)
+process.exitCode = run(["--format ndjson", "sample.units"]);
 ```
 
-Returns 0 if nothing was found, 1 if any check failed, 2 if the input could not be read.
+Exit codes: 0 clean, 1 findings, 2 unreadable input.
 
-## Command-line options
+## Flags
 
 | Option | Effect |
 |---|---|
-| `--first N` | check only the first N tags |
-| `--stop` | halt after the first failing check |
-| `--from-stdin` | take input on standard input |
-| `--no-output` | only the exit status matters |
-| `--apply` | write fixes to a new file |
+| `--limit N` | inspect at most N quantitys |
+| `--fail-fast` | stop at the first finding |
+| `--format ndjson` | one JSON object per finding |
+| `--write` | save a repaired copy as <input>.fixed |
 
-## The problem
+## Motivation
 
-XMP and IPTC can hold conflicting values for the same field. That alone justifies a check. Add the fact that EXIF date-times have no time zone unless the offset tags are present.
+The short version: the abbreviation m can mean metre or minute depending on context. Also, Fahrenheit-Celsius conversion has an offset, so ratios do not survive it.
 
-## Checks
+## What it catches
 
-- EXIF orientation means stored pixels may be rotated relative to display.
-- Resizing tools often drop metadata silently.
-- Metadata can leak location and device details when images are shared.
-- GPS coordinates in EXIF are rationals in degrees, minutes and seconds.
+- US customary and imperial gallons differ by about 20 percent.
+- Floating-point rounding makes repeated unit conversion drift.
+- KB means 1000 bytes and KiB means 1024, and tools mix them freely.
+- Dimensionless ratios still need a stated base to compare.
 
-## Common questions
+## Questions
 
-**CI friendly?**
-Yes; exit status plus optional JSON.
+**Will it modify my measured quantities?**
+No. `--write` creates a separate file and leaves the original alone.
 
-**Does it touch the original image metadata?**
-Never. Fixes, if requested, go to a new file.
+**How big can inputs be?**
+Inputs are processed quantity by quantity, so size is bounded by disk, not memory.
 
-**Large inputs?**
-It reads tags incrementally, so memory use stays low.
+**Why one file?**
+So it can be vendored into a repo and reviewed in a few minutes.
+
+**Is the ordering deterministic?**
+Findings are ordered by position, then by rule name.
 
 
-## Reporting issues
+## Helping out
 
-Open an issue with the smallest tag that shows the problem.
+If it mis-reports something, attach the input; that is all I need.
 
-## Reference
+## Notes on measured quantities
 
-XMP and IPTC can hold conflicting values for the same field. EXIF date-times have no time zone unless the offset tags are present. EXIF orientation means stored pixels may be rotated relative to display. Resizing tools often drop metadata silently. Metadata can leak location and device details when images are shared. GPS coordinates in EXIF are rationals in degrees, minutes and seconds.
+The abbreviation m can mean metre or minute depending on context. Fahrenheit-Celsius conversion has an offset, so ratios do not survive it. US customary and imperial gallons differ by about 20 percent. Floating-point rounding makes repeated unit conversion drift. KB means 1000 bytes and KiB means 1024, and tools mix them freely. Dimensionless ratios still need a stated base to compare.
 
-## Example run
+## Sample output
 
 ```
-[OK] kibas tag=1 XMP and IPTC can hold conflicting values for the same field
-[OK] kibas tag=2 EXIF date-times have no time zone unless the offset tags are
-[FIXABLE] kibas tag=3 EXIF orientation means stored pixels may be rotated relative
-[OK] kibas tag=4 resizing tools often drop metadata silently
-[WARN] kibas tag=5 metadata can leak location and device details when images ar
-[FIXABLE] kibas tag=6 GPS coordinates in EXIF are rationals in degrees, minutes an
+kibas [note] quantity #1: the abbreviation m can mean metre or minute depending on con
+kibas [note] quantity #2: Fahrenheit-Celsius conversion has an offset, so ratios do no
+kibas [repair] quantity #3: US customary and imperial gallons differ by about 20 percent
+kibas [pass] quantity #4: floating-point rounding makes repeated unit conversion drift
+kibas [repair] quantity #5: kB means 1000 bytes and KiB means 1024, and tools mix them f
+kibas [note] quantity #6: dimensionless ratios still need a stated base to compare
+kibas [note] quantity #7: the abbreviation m can mean metre or minute depending on con
 ```
 
-## How it is tested
+## Tests
 
-Tests run every check against small inputs and compare the result with a golden file. Regressions get a new golden file.
+Each rule has a fixture under tests/ and an expected report; the runner diffs them exactly. A fixed bug gets a new fixture.
 
-## Principles
+## Choices made
 
-Fails closed; options open it up. Unclear input is flagged rather than interpreted. Results on stdout, errors on stderr.
+Output is ordered and reproducible. Ambiguity is reported, never guessed. Strict by default, with flags to loosen.
 
-## Releases
+## History
 
-- No release yet.
+- v0.1.0: initial tagged release.
